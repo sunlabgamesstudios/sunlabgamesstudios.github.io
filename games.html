@@ -2,43 +2,74 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Games - SunLab Games</title>
     <style>
         body {
             margin: 0;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background: #0d0d0d;
-            color: #f2f2f2;
+            background: #f7f4ea url("Background/SunLab_Games_background_watermarked.jpg") center / cover fixed no-repeat;
+            color: #14283a;
+            min-height: 100vh;
         }
         header {
-            background: #111;
-            padding: 30px 20px;
+            background: rgba(255, 255, 255, 0.88);
+            padding: 20px;
             text-align: center;
-            border-bottom: 2px solid #ff6600;
+            border-bottom: 4px solid #1fa3ec;
         }
         header img {
             max-height: 100px;
             margin-bottom: 10px;
         }
+        header h1 {
+            margin: 0 0 10px;
+        }
         nav a {
-            margin: 0 20px;
-            color: #ff6600;
+            margin: 0 14px;
+            color: #0b3a5b;
             text-decoration: none;
             font-weight: bold;
             font-size: 16px;
         }
+        nav a:hover {
+            color: #1fa3ec;
+        }
         .section {
-            padding: 60px 20px;
-            max-width: 1000px;
-            margin: auto;
+            background: rgba(255, 255, 255, 0.88);
+            padding: 30px;
+            max-width: 700px;
+            margin: 40px auto;
+            border-radius: 12px;
+            text-align: center;
+        }
+        .badge {
+            display: inline-block;
+            background: #fbc90d;
+            color: #0b3a5b;
+            font-weight: bold;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+        }
+        .buy {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 12px 26px;
+            background: #b8c4cc;
+            color: #5a6a76;
+            font-weight: bold;
+            border: 0;
+            border-radius: 8px;
+            cursor: not-allowed;
         }
         footer {
-            background: #111;
-            color: #aaa;
+            background: rgba(255, 255, 255, 0.88);
+            color: #3b4c5a;
             text-align: center;
             padding: 20px;
             font-size: 14px;
-            border-top: 1px solid #333;
+            border-top: 1px solid #ccd6dd;
         }
     </style>
 </head>
@@ -56,9 +87,19 @@
 </header>
 
 <div class="section">
-    <h2>Our Games</h2>
-    <p><strong>Last Human VR</strong> Still in Development but getting close to being done, working on other titles as well.</p>
+    <h2>Last Human VR</h2>
+    <p>A zombie wave shooter in VR.</p>
+    <span class="badge">Coming Soon</span>
+    <br>
+    <button class="buy" disabled>Buy (Coming Soon)</button>
 </div>
+
+<footer>
+    &copy; 2026 SunLab Games. All rights reserved. | Contact: support@sunlabgames.com
+</footer>
+
+</body>
+</html>
 
 <footer>
     &copy; 2026 SunLab Games. All rights reserved.
