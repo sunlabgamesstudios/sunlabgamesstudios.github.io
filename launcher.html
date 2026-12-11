@@ -7,10 +7,11 @@
 <style>
 body{font-family:Arial,sans-serif;background:#14161c;color:#fff;margin:0;padding:24px;text-align:center}
 .box{max-width:420px;margin:40px auto;background:#1f232d;padding:24px;border-radius:12px}
-input{width:100%;padding:10px;margin:6px 0;border-radius:6px;border:0;box-sizing:border-box}
+input,select{width:100%;padding:10px;margin:6px 0;border-radius:6px;border:0;box-sizing:border-box}
 input[type=checkbox]{width:auto;margin-right:6px}
 button{padding:10px 18px;margin:6px 4px;border:0;border-radius:6px;background:#f5a623;font-weight:bold;cursor:pointer}
 .game{display:flex;justify-content:space-between;align-items:center;background:#2a2f3c;padding:10px 14px;border-radius:8px;margin:8px 0;text-align:left}
+#pic{width:80px;height:80px;border-radius:50%;object-fit:cover}
 a{color:#f5a623}
 label{font-size:14px}
 #msg{color:#f5a623;min-height:20px}
@@ -35,8 +36,22 @@ label{font-size:14px}
   <button onclick="setNewPw()">Save password</button>
 </div>
 
+<div class="box" id="setup" style="display:none">
+  <h2>Set up your profile</h2>
+  <input id="username" placeholder="Username (3-20 letters or numbers)" maxlength="20">
+  <label>Profile picture (optional)
+    <input id="avatar" type="file" accept="image/*">
+  </label>
+  <select id="region" onchange="fillStates()"></select>
+  <select id="state"></select>
+  <button onclick="saveProfile()">Save profile</button>
+</div>
+
 <div class="box" id="games" style="display:none">
-  <h2>My Games</h2>
+  <img id="pic" alt="Profile picture" style="display:none">
+  <h2 id="uname"></h2>
+  <p id="where"></p>
+  <h3>My Games</h3>
   <div id="list"></div>
   <button onclick="signOut()">Sign out</button>
 </div>
@@ -50,6 +65,13 @@ const db = supabase.createClient(
   "sb_publishable_icrEtQYHkPZ6nEmL8JYJFQ_KUe2_byL"
 );
 
+const REGIONS = {
+  "Northeast": ["Connecticut","Maine","Massachusetts","New Hampshire","Rhode Island","Vermont","New Jersey","New York","Pennsylvania"],
+  "Midwest": ["Illinois","Indiana","Michigan","Ohio","Wisconsin","Iowa","Kansas","Minnesota","Missouri","Nebraska","North Dakota","South Dakota"],
+  "South": ["Delaware","Florida","Georgia","Maryland","North Carolina","South Carolina","Virginia","Washington D.C.","West Virginia","Alabama","Kentucky","Mississippi","Tennessee","Arkansas","Louisiana","Oklahoma","Texas"],
+  "West": ["Arizona","Colorado","Idaho","Montana","Nevada","New Mexico","Utah","Wyoming","Alaska","California","Hawaii","Oregon","Washington"]
+};
+
 const msg = t => document.getElementById("msg").textContent = t;
 const show = (id, on) => document.getElementById(id).style.display = on ? "block" : "none";
 let recovering = location.hash.includes("type=recovery");
@@ -58,9 +80,24 @@ function toggle(id, visible) {
   document.getElementById(id).type = visible ? "text" : "password";
 }
 
+function fillRegions() {
+  const r = document.getElementById("region");
+  r.innerHTML = '<option value="">Choose your region</option>';
+  Object.keys(REGIONS).forEach(n => r.add(new Option(n, n)));
+  fillStates();
+}
+
+function fillStates() {
+  const s = document.getElementById("state");
+  const list = REGIONS[document.getElementById("region").value] || [];
+  s.innerHTML = '<option value="">Choose your state</option>';
+  list.slice().sort().forEach(n => s.add(new Option(n, n)));
+}
+
 function showRecovery() {
   recovering = true;
   show("login", false);
+  show("setup", false);
   show("games", false);
   show("recovery", true);
 }
@@ -74,7 +111,7 @@ async function signUp() {
     email: document.getElementById("email").value,
     password: document.getElementById("password").value
   });
-  msg(error ? error.message : "Check your email to confirm, then sign in.");
+  msg(error ? error.message : "Check your email to confirm, then sign in. You'll set up your profile on your first sign-in.");
 }
 
 async function signIn() {
@@ -106,6 +143,44 @@ async function setNewPw() {
   showGames();
 }
 
+async function saveProfile() {
+  const username = document.getElementById("username").value.trim();
+  const region = document.getElementById("region").value;
+  const state = document.getElementById("state").value;
+  const file = document.getElementById("avatar").files[0];
+
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(username)) {
+    msg("Username must be 3-20 letters, numbers, or underscores.");
+    return;
+  }
+  if (!region || !state) { msg("Please choose your region and state."); return; }
+
+  const { data: { user } } = await db.auth.getUser();
+  let avatar_url = null;
+
+  if (file) {
+    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
+      msg("Picture must be an image under 2 MB.");
+      return;
+    }
+    const ext = file.name.split(".").pop().toLowerCase();
+    const path = user.id + "/" + Date.now() + "." + ext;
+    const { error: upErr } = await db.storage.from("avatars").upload(path, file);
+    if (upErr) { msg(upErr.message); return; }
+    avatar_url = db.storage.from("avatars").getPublicUrl(path).data.publicUrl;
+  }
+
+  const { error } = await db.from("profiles").insert({
+    id: user.id, username, region, state, avatar_url
+  });
+  if (error) {
+    msg(error.code === "23505" ? "That username is taken." : error.message);
+    return;
+  }
+  msg("");
+  showGames();
+}
+
 async function signOut() {
   await db.auth.signOut();
   showGames();
@@ -116,8 +191,21 @@ async function showGames() {
   const { data: { session } } = await db.auth.getSession();
   if (recovering) { showRecovery(); return; }
   show("login", !session);
-  show("games", !!session);
+  show("setup", false);
+  show("games", false);
   if (!session) return;
+
+  const { data: profile, error: pe } = await db
+    .from("profiles").select("*").eq("id", session.user.id).maybeSingle();
+  if (pe) { msg(pe.message); return; }
+  if (!profile) { show("setup", true); return; }
+
+  show("games", true);
+  document.getElementById("uname").textContent = profile.username;
+  document.getElementById("where").textContent = profile.state + ", " + profile.region;
+  const pic = document.getElementById("pic");
+  if (profile.avatar_url) { pic.src = profile.avatar_url; pic.style.display = "inline-block"; }
+  else { pic.style.display = "none"; }
 
   const list = document.getElementById("list");
   list.innerHTML = "";
@@ -145,6 +233,7 @@ async function showGames() {
   });
 }
 
+fillRegions();
 showGames();
 </script>
 </body>
