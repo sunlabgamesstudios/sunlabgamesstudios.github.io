@@ -8,8 +8,11 @@
 body{font-family:Arial,sans-serif;background:#14161c;color:#fff;margin:0;padding:24px;text-align:center}
 .box{max-width:420px;margin:40px auto;background:#1f232d;padding:24px;border-radius:12px}
 input{width:100%;padding:10px;margin:6px 0;border-radius:6px;border:0;box-sizing:border-box}
+input[type=checkbox]{width:auto;margin-right:6px}
 button{padding:10px 18px;margin:6px 4px;border:0;border-radius:6px;background:#f5a623;font-weight:bold;cursor:pointer}
 .game{display:flex;justify-content:space-between;align-items:center;background:#2a2f3c;padding:10px 14px;border-radius:8px;margin:8px 0;text-align:left}
+a{color:#f5a623}
+label{font-size:14px}
 #msg{color:#f5a623;min-height:20px}
 </style>
 </head>
@@ -19,8 +22,17 @@ button{padding:10px 18px;margin:6px 4px;border:0;border-radius:6px;background:#f
 <div class="box" id="login">
   <input id="email" type="email" placeholder="Email">
   <input id="password" type="password" placeholder="Password (6+ characters)">
+  <label><input type="checkbox" onclick="toggle('password', this.checked)">Show password</label><br>
   <button onclick="signIn()">Sign in</button>
-  <button onclick="signUp()">Create account</button>
+  <button onclick="signUp()">Create account</button><br><br>
+  <a href="#" onclick="resetPw(); return false;">Forgot password?</a>
+</div>
+
+<div class="box" id="recovery" style="display:none">
+  <h2>Set a new password</h2>
+  <input id="newpw" type="password" placeholder="New password (6+ characters)">
+  <label><input type="checkbox" onclick="toggle('newpw', this.checked)">Show password</label><br>
+  <button onclick="setNewPw()">Save password</button>
 </div>
 
 <div class="box" id="games" style="display:none">
@@ -39,6 +51,23 @@ const db = supabase.createClient(
 );
 
 const msg = t => document.getElementById("msg").textContent = t;
+const show = (id, on) => document.getElementById(id).style.display = on ? "block" : "none";
+let recovering = location.hash.includes("type=recovery");
+
+function toggle(id, visible) {
+  document.getElementById(id).type = visible ? "text" : "password";
+}
+
+function showRecovery() {
+  recovering = true;
+  show("login", false);
+  show("games", false);
+  show("recovery", true);
+}
+
+db.auth.onAuthStateChange(event => {
+  if (event === "PASSWORD_RECOVERY") showRecovery();
+});
 
 async function signUp() {
   const { error } = await db.auth.signUp({
@@ -57,15 +86,37 @@ async function signIn() {
   if (!error) showGames();
 }
 
+async function resetPw() {
+  const email = document.getElementById("email").value;
+  if (!email) { msg("Type your email first, then click Forgot password."); return; }
+  const { error } = await db.auth.resetPasswordForEmail(email, {
+    redirectTo: "https://sunlabgamesstudios.github.io/launcher.html"
+  });
+  msg(error ? error.message : "Check your email for a reset link.");
+}
+
+async function setNewPw() {
+  const { error } = await db.auth.updateUser({
+    password: document.getElementById("newpw").value
+  });
+  if (error) { msg(error.message); return; }
+  recovering = false;
+  show("recovery", false);
+  msg("Password updated!");
+  showGames();
+}
+
 async function signOut() {
   await db.auth.signOut();
   showGames();
 }
 
 async function showGames() {
+  if (recovering) { showRecovery(); return; }
   const { data: { session } } = await db.auth.getSession();
-  document.getElementById("login").style.display = session ? "none" : "block";
-  document.getElementById("games").style.display = session ? "block" : "none";
+  if (recovering) { showRecovery(); return; }
+  show("login", !session);
+  show("games", !!session);
   if (!session) return;
 
   const list = document.getElementById("list");
